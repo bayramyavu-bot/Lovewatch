@@ -23,6 +23,12 @@ app.get("/", (req, res) => {
   res.set({ "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Cache-Control": "no-cache" });
   res.sendFile(path.join(__dirname, "index.html"));
 });
+app.get("/icon.png", (req, res) => res.sendFile(path.join(__dirname, "icon.png"), { maxAge: "7d" }));
+app.get("/silk.webp", (req, res) => res.sendFile(path.join(__dirname, "silk.webp"), { maxAge: "7d" }));
+app.get("/manifest.webmanifest", (req, res) => res.type("application/manifest+json").send(JSON.stringify({
+  name: "LOVEWATCH", short_name: "LOVEWATCH", lang: "tr", start_url: "/", display: "standalone", background_color: "#060a12", theme_color: "#060a12",
+  icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }]
+})));
 app.get("/health", (req, res) => res.json({ ok: true, version: (process.env.RENDER_GIT_COMMIT || "yerel").slice(0, 7) }));
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 100000 });
