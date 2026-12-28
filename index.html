@@ -160,7 +160,7 @@ dialog .stack{display:grid;gap:12px;margin-top:14px}
   <form id="filmForm">
     <label for="fTitle">Film adı</label><input id="fTitle" maxlength="120" autocomplete="off">
     <label for="fUrl">Link (isteğe bağlı)</label><input id="fUrl" inputmode="url" autocomplete="off" autocapitalize="none">
-    <p class="small soft" style="margin:8px 0 12px">Netflix'te filmi açıp Paylaş'tan linkini kopyalayabilirsin. YouTube linkleri burada oynar.</p>
+    <p class="small soft" style="margin:8px 0 12px">Yalnızca YouTube videoları bu ekranda oynar. Netflix filmini Netflix uygulamasında izlersiniz, burası ikinizi aynı anda başlatır.</p>
     <p class="err" id="filmErr" role="alert"></p>
     <div class="stack"><button class="main">Odaya ekle</button><button type="button" data-netflix>Netflix'i aç</button></div>
   </form>
@@ -227,7 +227,7 @@ async function go(event, data) {
   if (!name) { $("homeErr").textContent = "Adını yaz."; $("name").focus(); return; }
   store.set("name", name);
   $("homeErr").textContent = ""; $("create").disabled = $("joinBtn").disabled = true;
-  const slow = setTimeout(() => ($("homeErr").textContent = "Sunucu uyanıyor, bu bir dakika sürebilir."), 4000);
+  const slow = setTimeout(() => ($("homeErr").textContent = "Bağlanıyor. Site uykudaysa bir dakika sürebilir."), 4000);
   try {
     await connect(); await syncClock();
     seated(await ask(event, { ...data, name, secret }));
@@ -304,7 +304,7 @@ function render() {
   $("menuBtn").textContent = p ? "Oda" : "Davet et"; $("menuBtn").className = p ? "" : "main";
   $("yt").hidden = !yt; $("clockBox").hidden = yt;
   $("clock").hidden = !film;
-  $("clockText").textContent = !film ? "Birlikte ne izliyorsunuz?" : playing ? "Filmde olmanız gereken an" : S.playback.position > 0 ? "Ortak süre durdu" : "Henüz başlamadı";
+  $("clockText").textContent = !film ? "Birlikte ne izliyorsunuz?" : !playing && !(S.playback.position > 0) ? (film.provider === "netflix" ? "Netflix filmi burada görünmez. Filmi Netflix'te aç, buradan birlikte başlatın." : "Bu film burada görünmez. Kendi uygulamasında aç, buradan birlikte başlatın.") : playing ? "Filmde olmanız gereken an" : S.playback.position > 0 ? "Ortak süre durdu" : "Henüz başlamadı";
   $("open").textContent = !film ? "Film seç" : film.provider === "netflix" || !film.url ? "Netflix'i aç" : "Filmi aç";
 
   $("people").hidden = playing || busy || !film;

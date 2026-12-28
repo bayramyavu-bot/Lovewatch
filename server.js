@@ -23,7 +23,7 @@ app.get("/", (req, res) => {
   res.set({ "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Cache-Control": "no-cache" });
   res.sendFile(path.join(__dirname, "index.html"));
 });
-app.get("/health", (req, res) => res.json({ ok: true }));
+app.get("/health", (req, res) => res.json({ ok: true, version: (process.env.RENDER_GIT_COMMIT || "yerel").slice(0, 7) }));
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 100000 });
 
