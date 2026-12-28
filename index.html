@@ -177,7 +177,7 @@ const store = {
 let secret = store.get("secret");
 if (!secret) { secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("secret", secret); }
 
-const socket = io({ autoConnect: false, transports: ["websocket", "polling"], reconnectionDelayMax: 8000 });
+const socket = io({ autoConnect: false, reconnectionDelayMax: 8000 }) /* Önce HTTP ile bağlanır, ağ izin verirse WebSocket'e geçer */;
 let S = null, me = null, code = null, ice = [], offset = 0, comparing = false, wake = null, toastT;
 const now = () => Date.now() + offset;
 
