@@ -69,6 +69,7 @@ header strong,header small{display:block;overflow:hidden;text-overflow:ellipsis;
 .people div{text-align:center;font-size:14px;color:var(--soft)}
 .people b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--purple);border:2px solid var(--line);margin:0 auto 4px;font-size:18px;color:var(--text)}
 .people .ok{color:var(--good)}.people .ok b{border-color:var(--good)}
+.solo{display:none}
 .callbtns button{flex:1 1 auto;padding:0 8px;font-size:15px}
 .side{flex:1;min-height:190px;display:flex;flex-direction:column}
 #chat{flex:1;min-height:0;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:6px}
@@ -99,6 +100,7 @@ dialog .stack{display:grid;gap:12px;margin-top:14px}
   <input id="name" maxlength="24" autocomplete="given-name">
   <p class="err" id="homeErr" role="alert"></p>
   <button class="main wide" id="create">Yeni oda oluştur</button>
+  <button class="wide" id="solo">Tek başıma izle</button>
   <form id="joinForm">
     <label for="joinCode">Davet kodu</label>
     <input id="joinCode" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -226,7 +228,7 @@ async function go(event, data) {
   const name = $("name").value.trim();
   if (!name) { $("homeErr").textContent = "Adını yaz."; $("name").focus(); return; }
   store.set("name", name);
-  $("homeErr").textContent = ""; $("create").disabled = $("joinBtn").disabled = true;
+  $("homeErr").textContent = ""; $("create").disabled = $("solo").disabled = $("joinBtn").disabled = true;
   const slow = setTimeout(() => ($("homeErr").textContent = "Bağlanıyor. Site uykudaysa bir dakika sürebilir."), 4000);
   try {
     await connect(); await syncClock();
@@ -236,7 +238,7 @@ async function go(event, data) {
     render();
     keepAwake();
   } catch (e) { $("homeErr").textContent = e.message; }
-  finally { clearTimeout(slow); $("create").disabled = $("joinBtn").disabled = false; }
+  finally { clearTimeout(slow); $("create").disabled = $("solo").disabled = $("joinBtn").disabled = false; }
 }
 function seated(r) {
   me = r.me; code = r.code; ice = r.iceServers;
@@ -297,9 +299,9 @@ function showPast() {
 function render() {
   if (!S) return;
   const p = other(), film = S.film, yt = !!film && film.provider === "youtube", playing = S.playback.playing, mine = S.members.find((m) => m.id === me);
-  const busy = !!S.countdown;
+  const busy = !!S.countdown, alone = !p || !p.online;
   $("title").textContent = film ? film.title : "Film seçilmedi";
-  $("partner").textContent = !p ? "Partnerini davet et" : p.name + (p.online ? " odada" : " çevrimdışı");
+  $("partner").textContent = !p ? "Tek başınasın" : p.name + (p.online ? " odada" : " çevrimdışı");
   $("partner").style.color = p && p.online ? "var(--good)" : "";
   $("menuBtn").textContent = p ? "Oda" : "Davet et"; $("menuBtn").className = p ? "" : "main";
   $("yt").hidden = !yt; $("clockBox").hidden = yt;
@@ -307,7 +309,7 @@ function render() {
   $("clockText").textContent = !film ? "Birlikte ne izliyorsunuz?" : !playing && !(S.playback.position > 0) ? (film.provider === "netflix" ? "Netflix filmi burada görünmez. Filmi Netflix'te aç, buradan birlikte başlatın." : "Bu film burada görünmez. Kendi uygulamasında aç, buradan birlikte başlatın.") : playing ? "Filmde olmanız gereken an" : S.playback.position > 0 ? "Ortak süre durdu" : "Henüz başlamadı";
   $("open").textContent = !film ? "Film seç" : film.provider === "netflix" || !film.url ? "Netflix'i aç" : "Filmi aç";
 
-  $("people").hidden = playing || busy || !film;
+  $("people").hidden = playing || busy || !film || !p;
   $("people").replaceChildren(...S.members.map((m) => {
     const d = document.createElement("div"), b = document.createElement("b");
     b.textContent = [...m.name][0].toLocaleUpperCase("tr"); d.className = m.ready ? "ok" : "";
@@ -316,18 +318,18 @@ function render() {
   }));
   const app = film && film.provider === "netflix" ? "Netflix'te" : "Kendi oynatıcında";
   $("hint").textContent = !film ? "" : busy ? (yt ? "Birazdan başlıyor." : `Sayaç bitince ${app} oynat düğmesine bas.`)
-    : playing ? "" : !p ? "Partnerin girince birlikte başlatabilirsiniz." : !yt && S.playback.position > 0 ? `Oda ${fmt(S.playback.position)} konumunda durdu. ${app} sen de durdur.` : "";
+    : playing ? "" : alone && !(S.playback.position > 0) ? "Tek başına başlatabilirsin. Partnerin sonradan katılabilir." : !yt && S.playback.position > 0 ? `Oda ${fmt(S.playback.position)} konumunda durdu. ${app} sen de durdur.` : "";
   $("hint").hidden = !$("hint").textContent;
   $("controls").hidden = !film || busy;
   document.querySelectorAll("[data-skip]").forEach((b) => (b.hidden = !(yt && playing)));
-  $("readyBtn").hidden = playing; $("readyBtn").textContent = mine && mine.ready ? "Hazır değilim" : "Hazırım"; $("readyBtn").classList.toggle("main", !(mine && mine.ready));
-  $("playBtn").hidden = !playing && !yt && !(S.playback.position > 0);
-  $("playBtn").textContent = playing ? (yt ? "Duraklat" : "Durdur") : yt ? "Oynat" : "3'e sayıp devam et"; $("playBtn").classList.toggle("main", playing);
-  $("cmpBtn").hidden = yt || !playing; $("cmpBtn").textContent = comparing ? "Gizle" : "Süreleri karşılaştır";
-  $("cmp").hidden = yt || !playing || !(comparing || (p && S.reports[p.id]));
+  $("readyBtn").hidden = playing || alone; $("readyBtn").textContent = mine && mine.ready ? "Hazır değilim" : "Hazırım"; $("readyBtn").classList.toggle("main", !(mine && mine.ready));
+  $("playBtn").hidden = !playing && !yt && !alone && !(S.playback.position > 0);
+  $("playBtn").textContent = playing ? (yt ? "Duraklat" : "Durdur") : yt ? "Oynat" : S.playback.position > 0 ? "3'e sayıp devam et" : "3'e sayıp başlat"; $("playBtn").classList.toggle("main", playing || alone);
+  $("cmpBtn").hidden = yt || !playing || !p; $("cmpBtn").textContent = comparing ? "Gizle" : "Süreleri karşılaştır";
+  $("cmp").hidden = yt || !playing || !p || !(comparing || (p && S.reports[p.id]));
 
   const wait = p && S.inCall.includes(p.id);
-  $("callBtn").textContent = wait ? p.name + " seni bekliyor, katıl" : "Görüntülü ara"; $("callBtn").className = wait ? "main" : "";
+  $("callBtn").textContent = wait ? p.name + " seni bekliyor, katıl" : "Görüntülü ara"; $("callBtn").className = wait ? "main" : !p ? "solo" : "";
   $("who").textContent = p ? [...p.name][0].toLocaleUpperCase("tr") : "";
   $("code").textContent = pretty(S.code);
   $("filmBtn").textContent = film ? "Filmi değiştir" : "Film seç";
@@ -589,6 +591,7 @@ function filmDialog() {
   $("filmDlg").showModal();
 }
 $("create").onclick = () => go("create", {});
+$("solo").onclick = async () => { await go("create", {}); if (S && !$("room").hidden) filmDialog(); };
 $("joinForm").onsubmit = (e) => {
   e.preventDefault();
   const c = $("joinCode").value.replace(/[^a-z0-9]/gi, "");
