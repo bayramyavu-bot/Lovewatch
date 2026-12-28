@@ -24,12 +24,14 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 app.get("/icon.png", (req, res) => res.sendFile(path.join(__dirname, "icon.png"), { maxAge: "7d" }));
-app.get("/silk.webp", (req, res) => res.sendFile(path.join(__dirname, "silk.webp"), { maxAge: "7d" }));
+for (const f of ["silk.webp", "cover.webp", "share.jpg"]) app.get("/" + f, (req, res) => res.sendFile(path.join(__dirname, f), { maxAge: "7d" }));
+app.get("/hls.js", (req, res) => res.sendFile(path.join(path.dirname(require.resolve("hls.js")), "hls.min.js"), { maxAge: "7d" }));
 app.get("/manifest.webmanifest", (req, res) => res.type("application/manifest+json").send(JSON.stringify({
   name: "LOVEWATCH", short_name: "LOVEWATCH", lang: "tr", start_url: "/", display: "standalone", background_color: "#060a12", theme_color: "#060a12",
   icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }]
 })));
 app.get("/health", (req, res) => res.json({ ok: true, version: (process.env.RENDER_GIT_COMMIT || "yerel").slice(0, 7) }));
+require("./films")(app);
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 100000 });
 
@@ -59,6 +61,8 @@ function parseFilm(input) {
     else if (host === "youtube.com") videoId = u.searchParams.get("v") || (u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/) || [])[1];
     else if (host === "netflix.com") provider = "netflix";
     if (videoId && /^[\w-]{11}$/.test(videoId)) provider = "youtube"; else videoId = null;
+    // Kendi oynatıcımızda açılanlar: HLS yayını, mp4 dosyası, İnternet Arşivi filmi
+    if (!videoId && (/\.(m3u8|mp4)$/i.test(u.pathname) || (host === "archive.org" && /^\/(details|embed)\/[^/]+/.test(u.pathname)))) provider = "video";
   }
   if (!title && provider !== "youtube") fail("Filmin adını yaz.");
   return { title: title || "YouTube videosu", url: url || null, provider, videoId };
@@ -233,7 +237,7 @@ io.on("connection", (socket) => {
     if (action === "pause") setPlayback(r, false, pos);
     else if (action === "seek") setPlayback(r, r.playback.playing, pos);
     else if (action !== "play") fail("Geçersiz komut.");
-    else if (r.film.provider === "youtube") setPlayback(r, true, pos);
+    else if (r.film.provider === "youtube" || r.film.provider === "video") setPlayback(r, true, pos);
     else { startCountdown(r, 3000, pos); broadcast(r); }
   });
 
